@@ -4,14 +4,13 @@
 // g++ -std=gnu++17 -O2 smallpt_pesquisa.cpp -o smallpt_pesquisa.exe
 // Exemplo: ./smallpt_pesquisa.exe sobol 16 sobol_16.ppm 320 240 1
 // Baseline deste experimento: modo sobol. random e apenas um controle auxiliar.
-// J/P: suplemento do artigo de Abdalla G. M. Ahmed, EGSR 2024,
+// Sobol, LP e MMD: suplemento do artigo de Abdalla G. M. Ahmed, EGSR 2024,
 // DOI 10.2312/sr.20241147. Mantidos em amostragem.h.
-// LP/MMD e exportacao de radiancia linear ainda pendentes.
-// Os dois modos usam sementes por amostra e nao reproduzem bit a bit o
-// fluxo pseudoaleatorio por linha do smallpt original.
+// Os modos usam sementes por amostra, em vez de sementes por linha.
 #include "amostragem.h"
 #include <cstring>
 #include <cerrno>
+#include <limits>
 #include <math.h>   // smallpt, a Path Tracer by Kevin Beason, 2008
 #include <stdlib.h> // Make : g++ -O3 -fopenmp smallpt.cpp -o smallpt
 #include <stdio.h>  //        Remove "-fopenmp" for g++ version < 4.2
@@ -94,21 +93,50 @@ int inteiro(const char *texto, int limite) {
   if (errno || !*texto || *fim || valor < 1 || valor > limite) return -1;
   return int(valor);
 }
+
+// PFM RGB usa float32, linhas de baixo para cima e escala negativa em little-endian.
+bool gravarPFM(FILE *f, const Vec *pixels, int w, int h) {
+  static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559);
+  const std::uint32_t um = 1;
+  const bool littleEndian = *reinterpret_cast<const unsigned char *>(&um) == 1;
+  if (fprintf(f, "PF\n%d %d\n%s\n", w, h, littleEndian ? "-1.0" : "1.0") < 0)
+    return false;
+  for (int y=h-1; y>=0; --y) for (int x=0; x<w; ++x) {
+    const Vec &p = pixels[y*w+x];
+    const float rgb[] = {float(p.x), float(p.y), float(p.z)};
+    if (fwrite(rgb, sizeof(float), 3, f) != 3) return false;
+  }
+  return true;
+}
+
 int main(int argc, char *argv[]) {
-  if (argc != 7 || (strcmp(argv[1], "sobol") && strcmp(argv[1], "random"))) {
-    fprintf(stderr, "Uso: %s sobol|random spp saida.ppm largura altura semente\n", argv[0]);
+  using amostragem::Metodo;
+  if (argc != 7 || (strcmp(argv[1], "sobol") && strcmp(argv[1], "lp") &&
+                   strcmp(argv[1], "mmd") && strcmp(argv[1], "random"))) {
+    fprintf(stderr, "Uso: %s sobol|lp|mmd|random spp saida.ppm|saida.pfm largura altura semente\n", argv[0]);
     return 1;
   }
+  Metodo metodo = Metodo::Sobol;
+  if (strcmp(argv[1], "lp") == 0) metodo = Metodo::LP;
+  else if (strcmp(argv[1], "mmd") == 0) metodo = Metodo::MMD;
+  else if (strcmp(argv[1], "random") == 0) metodo = Metodo::Aleatorio;
   int spp = inteiro(argv[2], 1048576), w = inteiro(argv[4], 4096);
   int h = inteiro(argv[5], 4096), seed = inteiro(argv[6], 2147483647);
   if (spp < 4 || (spp & (spp-1)) || w < 2 || h < 2 || seed < 1) {
     fprintf(stderr, "Use spp potencia de 2 >= 4, dimensoes entre 2 e 4096 e semente positiva.\n");
     return 1;
   }
-  FILE *f = fopen(argv[3], "w");
-  if (!f) { perror(argv[3]); return 1; }
-  const bool usarSobol = strcmp(argv[1], "sobol") == 0;
   const int samps = spp / 4; // Original: quatro subpixels, com filtro tent.
+  int m = 0;
+  for (int n = samps; n > 1; n >>= 1) ++m;
+  if (metodo == Metodo::MMD && (m < 6 || m % 2 != 0)) {
+    fprintf(stderr, "MMD exige 2^m amostras por subpixel, com m par e >= 6 (spp: 256, 1024, 4096, ...).\n");
+    return 1;
+  }
+  const size_t tamanhoNome = strlen(argv[3]);
+  const bool linear = tamanhoNome >= 4 && strcmp(argv[3] + tamanhoNome - 4, ".pfm") == 0;
+  FILE *f = fopen(argv[3], linear ? "wb" : "w");
+  if (!f) { perror(argv[3]); return 1; }
   Ray cam(Vec(50,52,295.6), Vec(0,-0.042612,-1).norm());
   Vec cx=Vec(w*.5135/h), cy=(cx%cam.d).norm()*.5135;
   Vec *c = new Vec[w*h];
@@ -124,32 +152,38 @@ int main(int argc, char *argv[]) {
         const std::uint32_t chave = amostragem::mistura(dominio ^ amostragem::mistura(seed));
         for (int s=0; s<samps; ++s) {
           double u, v;
-          if (usarSobol) {
-            amostragem::sobol(s, chave, u, v);
+          if (metodo != Metodo::Aleatorio) {
+            amostragem::deslocar(amostragem::pontoDigital(metodo, s, m), chave, u, v);
           } else {
             unsigned short cameraXi[3];
             amostragem::estado(amostragem::mistura(chave ^ 0x12345678u) ^ amostragem::mistura(s), cameraXi);
             u = erand48(cameraXi); v = erand48(cameraXi);
           }
-          // Mesma transformacao tent do smallpt original nos dois modos.
+          // Mesma transformacao tent do smallpt original em todos os modos.
           double r1=2*u, dx=r1<1 ? sqrt(r1)-1 : 1-sqrt(2-r1);
           double r2=2*v, dy=r2<1 ? sqrt(r2)-1 : 1-sqrt(2-r2);
           Vec d = cx*(((sx+.5+dx)/2+x)/w-.5) + cy*(((sy+.5+dy)/2+y)/h-.5) + cam.d;
-          // Transporte usa a mesma regra de sementes nos dois modos.
+          // Transporte usa a mesma regra de sementes em todos os modos.
           // Separar este estado evita que trocar a camera consuma seus numeros.
           unsigned short Xi[3];
           amostragem::estado(amostragem::mistura(chave ^ 0x87654321u) ^ amostragem::mistura(s), Xi);
           r = r + radiance(Ray(cam.o+d*140,d.norm()),0,Xi)*(1./samps);
         }
-        // Mantido do original. PPM tem clamp e gamma: nao usar para RMSE linear.
-        c[i] = c[i] + Vec(clamp(r.x),clamp(r.y),clamp(r.z))*.25;
+        // PFM guarda a media de radiancia. PPM preserva o recorte por subpixel.
+        const Vec subpixel = linear ? r : Vec(clamp(r.x),clamp(r.y),clamp(r.z));
+        c[i] = c[i] + subpixel*.25;
       }
     }
   }
-  fprintf(f, "P3\n%d %d\n255\n", w, h);
-  for (int i=0; i<w*h; ++i)
-    fprintf(f, "%d %d %d\n", toInt(c[i].x), toInt(c[i].y), toInt(c[i].z));
-  const bool erro = ferror(f) != 0;
+  bool gravou = true;
+  if (linear) {
+    gravou = gravarPFM(f, c, w, h);
+  } else {
+    fprintf(f, "P3\n%d %d\n255\n", w, h);
+    for (int i=0; i<w*h; ++i)
+      fprintf(f, "%d %d %d\n", toInt(c[i].x), toInt(c[i].y), toInt(c[i].z));
+  }
+  const bool erro = !gravou || ferror(f) != 0;
   const int fechou = fclose(f);
   delete[] c;
   if (erro || fechou) { fprintf(stderr, "Falha ao gravar imagem.\n"); return 1; }
