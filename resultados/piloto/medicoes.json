@@ -1,0 +1,374 @@
+{
+  "largura": 64,
+  "altura": 48,
+  "referencia": {
+    "metodo": "random",
+    "sppPorMetade": 32768,
+    "sementes": [
+      1001,
+      2003
+    ],
+    "rmseEntreMetades": 0.009281059677648716,
+    "ruidoEstimadoRMSE": 0.004640529838824358,
+    "radianciaMaxima": 11.98554515838623,
+    "razaoRuidoErro": 0.26040498209304047,
+    "limiteRazaoRuidoErro": 0.3,
+    "atendeCriterioPiloto": true
+  },
+  "resultados": [
+    {
+      "spp": 256,
+      "resumo": [
+        {
+          "metodo": "sobol",
+          "mediaRMSE": 0.07079296978685443,
+          "desvioAmostralRMSE": 0.0016822151046874112,
+          "deltaMedioSobol": 0,
+          "sementesComRMSEMenorQueSobol": 0,
+          "mediaRMSEReferenciaA": 0.07094068763845147,
+          "mediaRMSEReferenciaB": 0.07094913536507397
+        },
+        {
+          "metodo": "lp",
+          "mediaRMSE": 0.07083339887557977,
+          "desvioAmostralRMSE": 0.001520506689706277,
+          "deltaMedioSobol": 0.00004042908872534112,
+          "sementesComRMSEMenorQueSobol": 2,
+          "mediaRMSEReferenciaA": 0.0709715849636651,
+          "mediaRMSEReferenciaB": 0.07099890660582242
+        },
+        {
+          "metodo": "mmd",
+          "mediaRMSE": 0.071937603838693,
+          "desvioAmostralRMSE": 0.0028622378045923477,
+          "deltaMedioSobol": 0.0011446340518385875,
+          "sementesComRMSEMenorQueSobol": 1,
+          "mediaRMSEReferenciaA": 0.07206504429862029,
+          "mediaRMSEReferenciaB": 0.07210948203068032
+        }
+      ],
+      "repeticoes": [
+        {
+          "semente": 1,
+          "metodo": "sobol",
+          "rmse": 0.07185247601613987,
+          "rmseReferenciaA": 0.07188413295498366,
+          "rmseReferenciaB": 0.07212001860080222
+        },
+        {
+          "semente": 1,
+          "metodo": "lp",
+          "rmse": 0.07202907259663073,
+          "rmseReferenciaA": 0.07208576217232333,
+          "rmseReferenciaB": 0.07227092447635161
+        },
+        {
+          "semente": 1,
+          "metodo": "mmd",
+          "rmse": 0.0757772150553345,
+          "rmseReferenciaA": 0.07582618668146365,
+          "rmseReferenciaB": 0.07601204569541918
+        },
+        {
+          "semente": 2,
+          "metodo": "sobol",
+          "rmse": 0.0682840955054321,
+          "rmseReferenciaA": 0.06855924156568229,
+          "rmseReferenciaB": 0.06832375010417864
+        },
+        {
+          "semente": 2,
+          "metodo": "lp",
+          "rmse": 0.06860375745719013,
+          "rmseReferenciaA": 0.06888654407130035,
+          "rmseReferenciaB": 0.06863427827822316
+        },
+        {
+          "semente": 2,
+          "metodo": "mmd",
+          "rmse": 0.06902298337221591,
+          "rmseReferenciaA": 0.06926047209227189,
+          "rmseReferenciaB": 0.06909703689108464
+        },
+        {
+          "semente": 3,
+          "metodo": "sobol",
+          "rmse": 0.07141228424862442,
+          "rmseReferenciaA": 0.07159633274073283,
+          "rmseReferenciaB": 0.0715294544622056
+        },
+        {
+          "semente": 3,
+          "metodo": "lp",
+          "rmse": 0.07136343414073026,
+          "rmseReferenciaA": 0.07148846183429435,
+          "rmseReferenciaB": 0.07153983731916887
+        },
+        {
+          "semente": 3,
+          "metodo": "mmd",
+          "rmse": 0.07079991032691252,
+          "rmseReferenciaA": 0.07094107927844798,
+          "rmseReferenciaB": 0.07096257400754646
+        },
+        {
+          "semente": 4,
+          "metodo": "sobol",
+          "rmse": 0.0716230233772213,
+          "rmseReferenciaA": 0.07172304329240707,
+          "rmseReferenciaB": 0.0718233182931094
+        },
+        {
+          "semente": 4,
+          "metodo": "lp",
+          "rmse": 0.07133733130776793,
+          "rmseReferenciaA": 0.07142557177674236,
+          "rmseReferenciaB": 0.07155058634954603
+        },
+        {
+          "semente": 4,
+          "metodo": "mmd",
+          "rmse": 0.07215030660030912,
+          "rmseReferenciaA": 0.0722324391422976,
+          "rmseReferenciaB": 0.07236627152867102
+        }
+      ]
+    },
+    {
+      "spp": 1024,
+      "resumo": [
+        {
+          "metodo": "sobol",
+          "mediaRMSE": 0.03546653808493872,
+          "desvioAmostralRMSE": 0.00009811593829061699,
+          "deltaMedioSobol": 0,
+          "sementesComRMSEMenorQueSobol": 0,
+          "mediaRMSEReferenciaA": 0.035731416603372666,
+          "mediaRMSEReferenciaB": 0.035806189345235634
+        },
+        {
+          "metodo": "lp",
+          "mediaRMSE": 0.03514639215111975,
+          "desvioAmostralRMSE": 0.0003661789752794043,
+          "deltaMedioSobol": -0.0003201459338189761,
+          "sementesComRMSEMenorQueSobol": 3,
+          "mediaRMSEReferenciaA": 0.035421201787144224,
+          "mediaRMSEReferenciaB": 0.035481597173488415
+        },
+        {
+          "metodo": "mmd",
+          "mediaRMSE": 0.0355272762509308,
+          "desvioAmostralRMSE": 0.00010450696379232251,
+          "deltaMedioSobol": 0.00006073816599207367,
+          "sementesComRMSEMenorQueSobol": 1,
+          "mediaRMSEReferenciaA": 0.03581036014693985,
+          "mediaRMSEReferenciaB": 0.03584767858942678
+        }
+      ],
+      "repeticoes": [
+        {
+          "semente": 1,
+          "metodo": "sobol",
+          "rmse": 0.035580783220672825,
+          "rmseReferenciaA": 0.035879464392764814,
+          "rmseReferenciaB": 0.035884778645705745
+        },
+        {
+          "semente": 1,
+          "metodo": "lp",
+          "rmse": 0.034683957596418194,
+          "rmseReferenciaA": 0.03501373579819086,
+          "rmseReferenciaB": 0.034972291445153146
+        },
+        {
+          "semente": 1,
+          "metodo": "mmd",
+          "rmse": 0.03541115455057331,
+          "rmseReferenciaA": 0.03577769213774469,
+          "rmseReferenciaB": 0.035650042256298975
+        },
+        {
+          "semente": 2,
+          "metodo": "sobol",
+          "rmse": 0.03535047783812211,
+          "rmseReferenciaA": 0.035630013171388523,
+          "rmseReferenciaB": 0.03567749658459463
+        },
+        {
+          "semente": 2,
+          "metodo": "lp",
+          "rmse": 0.03556839764198819,
+          "rmseReferenciaA": 0.03588536630093188,
+          "rmseReferenciaB": 0.03585430715346596
+        },
+        {
+          "semente": 2,
+          "metodo": "mmd",
+          "rmse": 0.03549320826643009,
+          "rmseReferenciaA": 0.0357926235949949,
+          "rmseReferenciaB": 0.035797944028188776
+        },
+        {
+          "semente": 3,
+          "metodo": "sobol",
+          "rmse": 0.03550177225403118,
+          "rmseReferenciaA": 0.035778398399039124,
+          "rmseReferenciaB": 0.03582913491453271
+        },
+        {
+          "semente": 3,
+          "metodo": "lp",
+          "rmse": 0.03509765191705282,
+          "rmseReferenciaA": 0.03530727460543791,
+          "rmseReferenciaB": 0.035498672291895114
+        },
+        {
+          "semente": 3,
+          "metodo": "mmd",
+          "rmse": 0.03554388276605215,
+          "rmseReferenciaA": 0.035766734753747635,
+          "rmseReferenciaB": 0.035924155154975226
+        },
+        {
+          "semente": 4,
+          "metodo": "sobol",
+          "rmse": 0.03543311902692877,
+          "rmseReferenciaA": 0.0356377904502982,
+          "rmseReferenciaB": 0.03583334723610947
+        },
+        {
+          "semente": 4,
+          "metodo": "lp",
+          "rmse": 0.03523556144901977,
+          "rmseReferenciaA": 0.03547843044401625,
+          "rmseReferenciaB": 0.03560111780343944
+        },
+        {
+          "semente": 4,
+          "metodo": "mmd",
+          "rmse": 0.03566085942066763,
+          "rmseReferenciaA": 0.035904390101272166,
+          "rmseReferenciaB": 0.036018572918244125
+        }
+      ]
+    },
+    {
+      "spp": 4096,
+      "resumo": [
+        {
+          "metodo": "sobol",
+          "mediaRMSE": 0.017947277024775957,
+          "desvioAmostralRMSE": 0.00023324485752910303,
+          "deltaMedioSobol": 0,
+          "sementesComRMSEMenorQueSobol": 0,
+          "mediaRMSEReferenciaA": 0.018514601948815337,
+          "mediaRMSEReferenciaB": 0.018560331033197326
+        },
+        {
+          "metodo": "lp",
+          "mediaRMSE": 0.01788680618843832,
+          "desvioAmostralRMSE": 0.0001490988485668213,
+          "deltaMedioSobol": -0.000060470836337638,
+          "sementesComRMSEMenorQueSobol": 2,
+          "mediaRMSEReferenciaA": 0.018433188478083198,
+          "mediaRMSEReferenciaB": 0.018524477196584652
+        },
+        {
+          "metodo": "mmd",
+          "mediaRMSE": 0.017820434161917593,
+          "desvioAmostralRMSE": 0.0002534934373699084,
+          "deltaMedioSobol": -0.00012684286285836316,
+          "sementesComRMSEMenorQueSobol": 3,
+          "mediaRMSEReferenciaA": 0.018361963705961524,
+          "mediaRMSEReferenciaB": 0.01846735554313033
+        }
+      ],
+      "repeticoes": [
+        {
+          "semente": 1,
+          "metodo": "sobol",
+          "rmse": 0.0182214618600164,
+          "rmseReferenciaA": 0.018820759370290794,
+          "rmseReferenciaB": 0.018785403794640346
+        },
+        {
+          "semente": 1,
+          "metodo": "lp",
+          "rmse": 0.018035736123830994,
+          "rmseReferenciaA": 0.018657680844280964,
+          "rmseReferenciaB": 0.018588586146877556
+        },
+        {
+          "semente": 1,
+          "metodo": "mmd",
+          "rmse": 0.01814926112811411,
+          "rmseReferenciaA": 0.018743425114659887,
+          "rmseReferenciaB": 0.018722831205084757
+        },
+        {
+          "semente": 2,
+          "metodo": "sobol",
+          "rmse": 0.017688547666779814,
+          "rmseReferenciaA": 0.018160656362666946,
+          "rmseReferenciaB": 0.018412741022645635
+        },
+        {
+          "semente": 2,
+          "metodo": "lp",
+          "rmse": 0.017775142054825895,
+          "rmseReferenciaA": 0.018227062869806337,
+          "rmseReferenciaB": 0.018513631833020128
+        },
+        {
+          "semente": 2,
+          "metodo": "mmd",
+          "rmse": 0.017565724518781405,
+          "rmseReferenciaA": 0.01803036466922833,
+          "rmseReferenciaB": 0.018305309066063147
+        },
+        {
+          "semente": 3,
+          "metodo": "sobol",
+          "rmse": 0.01783714847991195,
+          "rmseReferenciaA": 0.01844595559636352,
+          "rmseReferenciaB": 0.01841584883451879
+        },
+        {
+          "semente": 3,
+          "metodo": "lp",
+          "rmse": 0.017993369185143153,
+          "rmseReferenciaA": 0.018545107186387834,
+          "rmseReferenciaB": 0.018619095119825634
+        },
+        {
+          "semente": 3,
+          "metodo": "mmd",
+          "rmse": 0.017875641159154528,
+          "rmseReferenciaA": 0.01841527480748209,
+          "rmseReferenciaB": 0.018520901215563056
+        },
+        {
+          "semente": 4,
+          "metodo": "sobol",
+          "rmse": 0.01804195009239567,
+          "rmseReferenciaA": 0.018631036465940096,
+          "rmseReferenciaB": 0.018627330480984534
+        },
+        {
+          "semente": 4,
+          "metodo": "lp",
+          "rmse": 0.01774297738995324,
+          "rmseReferenciaA": 0.01830290301185766,
+          "rmseReferenciaB": 0.018376595686615288
+        },
+        {
+          "semente": 4,
+          "metodo": "mmd",
+          "rmse": 0.01769110984162034,
+          "rmseReferenciaA": 0.01825879023247579,
+          "rmseReferenciaB": 0.018320380685810357
+        }
+      ]
+    }
+  ]
+}
