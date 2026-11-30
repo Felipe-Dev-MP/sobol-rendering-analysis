@@ -1,0 +1,3 @@
+# Preserva os bytes dos PDFs e as quebras de linha dos scripts Bash.
+*.pdf binary
+*.sh text eol=lf

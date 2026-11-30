@@ -37,7 +37,9 @@
 \setlength{\parindent}{1em}
 \setlength{\parskip}{0pt}
 \linespread{0.97}
-\pagestyle{empty}
+\pagestyle{plain}
+\renewcommand{\dbltopfraction}{.85}
+\setcounter{dbltopnumber}{3}
 
 % -----------------------------------------------------------------------------
 % Seções compactas
@@ -79,12 +81,17 @@
 % -----------------------------------------------------------------------------
 % Referências e links
 % -----------------------------------------------------------------------------
-\usepackage[backend=biber,style=authoryear,maxcitenames=2,maxbibnames=20]{biblatex}
+\usepackage[backend=bibtex,style=authoryear,maxcitenames=2,maxbibnames=20]{biblatex}
 \addbibresource{referencias.bib}
 % Não usar a data de acesso como ano de publicação de páginas sem data.
 \DeclareLabeldate{\field{date}\field{year}\literal{nodate}}
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
+\graphicspath{{figuras/}}
+\setlength{\emergencystretch}{1.5em}
+\makeatletter
+\newcommand{\linhasdedados}[1]{\@@input #1 }
+\makeatother
 
 % -----------------------------------------------------------------------------
 % Código-fonte
@@ -133,7 +140,7 @@
 \twocolumn[
 \begin{center}
   {\sffamily\bfseries\fontsize{14}{16}\selectfont
-   Comparação de padrões de amostragem Sobol, LP e MMD em renderização\par}
+   Comparação de Sobol 2D, LP e MMD na amostragem da câmera do smallpt\par}
   \vspace{5pt}
   {\fontsize{9.5}{11}\selectfont
    Allan Pinto Martins \quad Felipe Pereira Madureira\par}
@@ -146,51 +153,358 @@
 \begin{minipage}{0.94\textwidth}
 \fontsize{8.5}{9.5}\selectfont
 \noindent\textbf{Resumo.}
-Este projeto investiga o efeito dos padrões Sobol 2D, LP e MMD no erro de renderização com o mesmo número de amostras por pixel. O código de referência foi reproduzido e Sobol foi integrado à câmera do smallpt. A comparação de qualidade entre os padrões será realizada nas próximas etapas.
+Investigamos se os padrões LP e MMD reduzem o erro de renderização em relação a Sobol 2D quando apenas o par de coordenadas da câmera é alterado. Integramos os três métodos ao smallpt e os comparamos em uma cena de $64\times48$ pixels, com 256, 1024 e 4096 amostras por pixel. Após um piloto de quatro sementes, realizamos 144 renderizações com 16 sementes pareadas por orçamento e comparamos a radiância linear com uma referência de alta amostragem. Usamos RMSE como métrica principal e MAE como medida complementar. Nenhuma variante demonstrou redução de pelo menos 1\% no RMSE. MMD apresentou equivalência prática com Sobol a 1024 amostras por pixel, inclusive quando as duas metades da referência foram usadas separadamente. A métrica alterou o método com menor erro médio em dois orçamentos, e todos os intervalos de ganho de MAE incluíram zero.
 \par\vspace{3pt}
-\noindent\textbf{Palavras-chave:} Computação Gráfica; amostragem; Sobol; renderização.
+\noindent\textbf{Palavras-chave.} Computação gráfica, amostragem, Sobol, rastreamento de caminhos.
 \par\vspace{5pt}
 \noindent\textbf{Abstract.}
-This project investigates the effect of Sobol 2D, LP, and MMD sampling patterns on rendering error under equal samples-per-pixel budgets. The reference code has been reproduced, and Sobol has been integrated into camera sampling in smallpt. Image-quality comparisons will be conducted in the next stages.
+We investigate whether LP and MMD reduce rendering error relative to 2D Sobol when only the camera sample pair is changed. We integrated the three methods into smallpt and compared them on one $64\times48$ scene at 256, 1024, and 4096 samples per pixel. Following a four-seed pilot, we rendered 144 images using 16 paired seeds per budget and compared linear radiance against a high-sample reference. RMSE was the primary metric and MAE was a complementary measure. Neither variant demonstrated a reduction of at least 1\% in RMSE. MMD was practically equivalent to Sobol at 1024 samples per pixel, including when each reference half was used separately. The lowest mean error changed with the metric at two budgets, and all MAE gain intervals included zero.
 \par\vspace{3pt}
-\noindent\textbf{Keywords:} Computer Graphics; sampling; Sobol; rendering.
+\noindent\textbf{Keywords.} Computer graphics, sampling, Sobol, path tracing.
 \end{minipage}
 \vspace{8pt}
 ]
 
-% Esqueleto para o checkpoint 2. Desenvolver as seções na versão final.
 \section{Introdução}
-A renderização estima a cor dos pixels usando um número limitado de amostras. A distribuição dessas amostras pode afetar o erro da imagem. A pesquisa parte dos geradores apresentados por \textcite{ahmed2024} e busca responder: com o mesmo número de amostras por pixel, LP e MMD reduzem o erro ou alteram a velocidade de convergência em relação à Sobol 2D convencional?
+O rastreamento de caminhos estima a luz que chega à câmera a partir de uma quantidade finita de amostras. Cada amostra representa uma contribuição para a cor de um pixel e envolve decisões sobre o raio inicial e sobre o transporte após a primeira interseção. Com poucas amostras, as estimativas variam e a imagem pode apresentar granulação. Aumentar o número de amostras costuma reduzir esse erro e também aumenta o custo de renderização \parencite{kajiya1986,pharr2023}.
+
+A distribuição dos pontos usados para escolher as amostras também pode afetar o erro. Uma distribuição aparentemente uniforme no plano da câmera pode, por exemplo, cobrir melhor a área atravessada pela borda de um objeto. A contribuição de radiância depende ainda dos caminhos encontrados depois da primeira interseção. Por isso, uma melhora na distribuição geométrica dos pares de amostragem precisa ser avaliada no renderizador, com as demais condições controladas.
+
+O ponto de partida é o trabalho de \textcite{ahmed2024}, que apresenta uma implementação de Sobol 2D e rearranjos para gerar redes LP e MMD. Neste trabalho, perguntamos se LP ou MMD reduzem o erro da imagem em relação a Sobol quando todos usam o mesmo orçamento de amostras e a única intervenção ocorre no par de coordenadas da câmera. Também observamos se a queda do erro ao aumentar o orçamento difere entre os métodos na faixa avaliada.
+
+A contribuição é uma integração dos geradores ao smallpt e sua avaliação sob um protocolo comum. O estudo reúne um teste numérico dos geradores, um piloto, uma rodada com sementes pareadas e uma análise de sensibilidade à referência. O RMSE mede o erro de radiância com maior peso para desvios grandes. A análise complementar com MAE verifica como os resultados mudam ao usar a magnitude absoluta do erro.
 
 \section{Trabalho de Referência e Trabalhos Relacionados}
-\textcite{ahmed2024} apresenta uma implementação eficiente de Sobol 2D baseada na fatoração da matriz de Pascal, além de procedimentos relacionados aos padrões LP e MMD. Os geradores serão reaproveitados do suplemento oficial. Esta seção será ampliada com a explicação da técnica e a literatura necessária para contextualizar a comparação.
+\subsection{Amostragem na renderização}
+A equação de renderização relaciona a radiância emitida por uma superfície à contribuição da luz incidente refletida em direção à câmera \parencite{kajiya1986}. Um rastreador de caminhos aproxima essa contribuição por amostragem. Em uma cena com reflexões difusas, superfícies especulares e vidro, diferentes direções podem levar a contribuições muito distintas. A posição no plano da câmera pode definir se um raio atinge uma esfera ou a parede atrás dela. A direção amostrada depois da interseção pode definir se o caminho encontra uma fonte emissiva.
+
+Em um estimador de Monte Carlo com amostras independentes e variância finita, o desvio-padrão da média decresce com $N^{-1/2}$, onde $N$ é o número de amostras. Nesse modelo, quadruplicar $N$ reduz pela metade o desvio-padrão. Esse comportamento serve como referência para descrever tendências. A integração observada aqui combina padrões digitais na câmera, amostragem pseudoaleatória no transporte e uma imagem de referência de resolução e orçamento finitos \parencite{pharr2023}.
+
+\subsection{Sobol, LP e MMD em duas dimensões}
+Sobol constrói uma sequência determinística com baixa discrepância. A discrepância descreve a diferença entre a proporção de pontos que cai em uma região e a área que essa região representa. Por exemplo, em um conjunto de 64 pontos, uma região que cobre um quarto do quadrado teria 16 pontos se a proporção coincidisse com a área. A definição formal de discrepância depende da classe de regiões e de como os desvios são agregados.
+
+\textcite{ahmed2024} usa operações binárias e uma fatoração da matriz de Pascal para calcular a segunda coordenada de Sobol a partir da primeira. O trabalho também apresenta rearranjos em duas dimensões. Neste estudo, LP designa a rede de Larcher e Pillichshammer utilizada nesse suplemento, associada a baixa discrepância \parencite{larcher2003}. MMD designa a construção para maximizar a menor distância entre pontos. A variante implementada é a de expoente par, com uma transformação central de seis bits \parencite{grunschloss2008,ahmed2024}.
+
+Essas propriedades motivam a comparação por razões diferentes. Uma rede de baixa discrepância busca cobertura equilibrada das regiões consideradas. Maximizar a menor distância limita a proximidade do par mais próximo. Na prática, os pares são transformados pelo filtro da câmera antes de iniciar o caminho. A relação entre as propriedades da rede e o erro da imagem também depende da distribuição de radiância da cena e da variabilidade do transporte. O trabalho de Ahmed avalia a construção dos pontos e o custo de geração. A comparação de imagens com o smallpt é a questão empírica deste estudo.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=.92\textwidth]{pontos.pdf}
+  \caption{Conjuntos brutos de 64 pontos do suplemento. Os três painéis usam a mesma escala em $[0,1)^2$, antes do deslocamento digital e da transformação pelo filtro tent. A grade serve de apoio à leitura e não delimita regiões da imagem.}
+  \label{fig:pontos}
+\end{figure*}
+
+\subsection{Métricas de erro em renderização}
+Uma comparação com referência pode reunir desvios canal a canal em uma única medida. RMSE é a raiz do erro quadrático médio e dá maior peso a grandes desvios. MAE é o erro absoluto médio e cresce de forma linear com a magnitude do desvio. \textcite{freude2023} discute o uso de desvios absolutos e quadráticos na avaliação de renderizações por Monte Carlo e mostra que a métrica escolhida afeta a leitura de diferenças entre imagens. Neste trabalho, as duas medidas usam os mesmos canais em radiância linear. Uma mudança de ordem entre as médias descreve a sensibilidade à métrica. Investigar quais pixels ou quais tipos de caminho explicam essa mudança exigiria uma análise espacial própria.
 
 \section{Proposta}
-Integrar Sobol, LP e MMD ao mesmo renderizador e comparar o erro das imagens sob condições equivalentes. Sobol será a baseline, ou método de referência. A contribuição da equipe é a integração e a avaliação experimental, mantendo os geradores identificados como código do autor. A alteração será restrita ao par de coordenadas usado na amostragem da câmera.
+Aplicamos Sobol, LP e MMD ao mesmo ponto de entrada da câmera do smallpt \parencite{smallpt}. Sobol é o método-base. A imagem de alta amostragem tem outro papel e serve de alvo comum para o cálculo de erro, inclusive para as imagens do método-base. A cena, o filtro, o transporte, a resolução, o orçamento e a regra de sementes são comuns entre os métodos de cada comparação.
+
+A variável de interesse é o padrão espacial dos pares $\left(u,v\right)$ que orientam os raios iniciais. Câmera e transporte têm estados pseudoaleatórios definidos separadamente. Com isso, a troca de padrão modifica a origem amostrada no plano da câmera sem deslocar diretamente a sequência de números atribuída ao transporte para a mesma amostra. Raios diferentes podem ter interseções e trajetórias diferentes. O experimento compara os efeitos dessa alteração no erro global da imagem.
+
+Definimos duas leituras para os resultados. A primeira compara o ganho médio em cada orçamento e sua incerteza entre sementes. A segunda descreve a queda do erro ao aumentar o orçamento. O custo é controlado em número de amostras por pixel. Como trajetórias podem ter comprimentos distintos, o mesmo orçamento de raios iniciais não controla o tempo total de execução. O estudo também mantém as demais dimensões do transporte fora da intervenção.
 
 \section{Implementação}
-O suplemento foi compilado em C++ no Windows, pelo MSYS2 MSYS. Sobol foi integrado à câmera do smallpt, de \textcite{smallpt}, preservando a cena e o transporte de luz. A adaptação mantém os quatro subpixels e o filtro tent, aplica deslocamento digital por XOR e separa os estados da câmera e do transporte. LP e MMD ainda não foram integrados.
+\subsection{Reprodução dos geradores}
+O código em \texttt{benchmarking.cpp} e \texttt{sobolmatrices.h} veio do suplemento de Ahmed. Compilamos o programa no MSYS2 MSYS no Windows. Em um teste com $m=6$, os modos \texttt{i2x2y}, \texttt{pbrt}, \texttt{lp} e \texttt{mmd} produziram 64 pontos distintos no intervalo esperado. \texttt{i2x2y} e \texttt{pbrt} produziram as mesmas coordenadas na mesma ordem para esse conjunto. Esse teste verifica o caso executado e não estabelece equivalência geral entre implementações. A taxa negativa impressa pelo programa no teste curto foi descartada como medida de desempenho.
 
-O código e os resultados estão no repositório\footnote{\url{https://github.com/Felipe-Dev-MP/sobol-rendering-analysis}}, com a primeira integração registrada no commit \texttt{71f0945}. Os detalhes de ambiente e reprodução serão completados na versão final.
+Em \texttt{amostragem.h}, conservamos as operações do suplemento necessárias à geração. A primeira coordenada de Sobol vem da inversão dos bits do índice e a segunda usa a transformação de Pascal sobre essa representação. Nos modos LP e MMD, o código transforma os $m$ bits iniciais das duas coordenadas conforme o conjunto desejado e mantém a parte restante. A quantidade de pontos de cada conjunto é $2^m$. Os 64 pares mostrados na Figura~\ref{fig:pontos} são os valores brutos que o verificador compara por índice com os arquivos do suplemento.
+
+\subsection{Subpixels, filtro e deslocamento digital}
+O smallpt divide cada pixel em uma grade de $2\times2$ subpixels. Para $N$ amostras por pixel, abreviadas como spp, cada subpixel possui $n=N/4$ amostras. Assim, os orçamentos escolhidos dão conjuntos com $n$ igual a 64, 256 ou 1024, correspondentes a $m$ igual a 6, 8 ou 10. Todos são válidos para a variante MMD par implementada. A validação do executável rejeita MMD para $m<6$ e para valores ímpares de $m$.
+
+Depois da transformação específica de cada método, as duas coordenadas inteiras recebem um deslocamento digital por XOR. As máscaras são determinísticas a partir da semente, do pixel e do subpixel. A mesma máscara é usada para todos os índices de uma coordenada no subpixel e para os três métodos na mesma condição. Após o XOR, a divisão por $2^{32}$ gera coordenadas em $[0,1)$. Esse deslocamento evita reutilizar um único arranjo bruto na imagem. Trata-se de um deslocamento digital fixo por subpixel e coordenada, distinto de um embaralhamento de Owen.
+
+O filtro tent é o mesmo do smallpt. Para uma coordenada $u$ em $[0,1)$, o deslocamento $T(u)$ é obtido por
+\begin{equation}
+T(u)=
+\begin{cases}
+\sqrt{2u}-1, & u<1/2,\\
+1-\sqrt{2-2u}, & u\geq 1/2.
+\end{cases}
+\label{eq:tent}
+\end{equation}
+Aplicamos a mesma transformação à segunda coordenada. Cada deslocamento tem densidade triangular para uma coordenada uniformemente distribuída. Os valores mais próximos de zero ocorrem com maior frequência e o suporte pode ultrapassar a borda geométrica do subpixel. Essa etapa preserva a comparação entre posicionamentos diferentes sob a mesma regra de filtragem.
+
+\subsection{Transporte e gravação da imagem}
+O código de transporte conserva os materiais difuso, especular e refrativo e a recursão da função de radiância do smallpt. As decisões pseudoaleatórias de reflexão e terminação usam \texttt{erand48}. O estado inicial para o transporte de uma amostra depende da semente, do pixel, do subpixel e do índice da amostra. O método da câmera não entra nessa chave. O programa original usava outra organização de sementes. As três condições quantitativas foram executadas no renderizador adaptado e compartilham a organização adotada no experimento.
+
+A estimativa linear do pixel $p$ é a média das contribuições dos quatro subpixels. Se $L_{p,h,i}$ denota o vetor RGB do caminho para o índice $i$ do subpixel $h$, a saída linear grava
+\begin{equation}
+I(p)=\frac{1}{4}\sum_{h=1}^4\frac{1}{n}\sum_{i=1}^n L_{p,h,i}.
+\label{eq:pixel}
+\end{equation}
+A saída PFM armazena os três canais em ponto flutuante de 32 bits, sem recorte e sem correção gama. A saída PPM de inspeção segue a regra do smallpt, com recorte antes da combinação dos subpixels e correção gama na gravação. A regressão com Sobol a 16 spp reproduziu os pixels do PPM anterior. As métricas usam os valores do PFM.
+
+Para validar a integração, os geradores de Sobol, LP e MMD reproduziram, antes do XOR, as coordenadas e a ordem dos arquivos do suplemento no teste de 64 pontos. Os três métodos renderizaram a cena a $320\times240$ com 256 spp e semente 1. Essa execução verificou o funcionamento das opções do renderizador. A resolução e o protocolo usados para medir erro são apresentados na seção seguinte.
 
 \section{Metodologia Experimental}
-\subsection{Baseline, variantes e cena}
-Serão comparados Sobol, LP e MMD na cena do smallpt, mantendo resolução, câmera, materiais, iluminação e orçamento de amostras iguais. As quantidades de amostras e as sementes das repetições serão definidas após um piloto.
+\subsection{Cena, orçamento e repetições}
+Usamos a cena de iluminação global distribuída com o smallpt, uma sala com paredes coloridas, uma fonte emissiva e esferas de materiais especular e refrativo. A resolução de $64\times48$ manteve o custo da rodada repetida viável. A Figura~\ref{fig:cena} mostra a cena a partir dos PFM da rodada quantitativa. Cada método recebe o mesmo orçamento por pixel e o mesmo filtro. A Tabela~\ref{tab:protocolo} resume os grupos de execução.
 
-\subsection{Métricas e protocolo}
-O erro será medido por RMSE em relação à mesma imagem de referência de alta amostragem. Antes dos experimentos, será preparada uma saída em radiância linear, sem correção gama e sem recorte de cor, e verificada a estabilidade da referência. Serão realizadas repetições com sementes registradas. O protocolo completo ainda será desenvolvido.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=.99\textwidth]{cena.pdf}
+  \caption{Referência combinada e renderizações da rodada ampliada a 256 spp com a semente 101. Aplicamos a mesma transformação de exibição aos quatro PFM e ampliamos os pixels sem interpolação. A análise quantitativa usa os PFM lineares de $64\times48$. A figura ilustra uma semente e a classificação dos métodos vem da análise pareada.}
+  \label{fig:cena}
+\end{figure*}
 
-\section{Resultados Preliminares}
-No teste do suplemento, os modos \texttt{i2x2y}, \texttt{lp}, \texttt{mmd} e \texttt{pbrt} produziram, cada um, 64 pontos distintos em $[0,1)^2$. Os arquivos de \texttt{i2x2y} e \texttt{pbrt} foram idênticos, inclusive na ordem.
+\begin{table}[t]
+\centering\small
+\caption{Grupos do experimento quantitativo. Os três métodos compartilham os orçamentos e as sementes nas imagens de teste.}
+\label{tab:protocolo}
+\begin{tabularx}{\columnwidth}{@{}lXr@{}}
+\toprule
+Grupo & Condições & Imagens\\
+\midrule
+Referência & 32\,768 spp por metade. Sementes 1001 e 2003. & 2\\
+Piloto & 256, 1024 e 4096 spp. Sementes 1 a 4. & 36\\
+Rodada ampliada & Mesmos orçamentos. Sementes 101 a 116. & 144\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-A integração Sobol gerou uma imagem de $320\times240$ pixels, com 16 amostras por pixel e semente 1, registrada em \texttt{sobol\_16.ppm}. Isso confirma o funcionamento inicial. Ainda não há comparação de qualidade, referência ou RMSE. As figuras e os resultados quantitativos serão incluídos após os experimentos.
+O piloto reúne três métodos, três orçamentos e quatro sementes por condição. Serviu para verificar a escala do erro e a estabilidade da referência. A rodada ampliada preserva as mesmas condições de geração e usa 16 sementes novas. As quatro sementes do piloto ficam fora dos intervalos da rodada ampliada. Cada semente dessa rodada gera nove imagens, uma para cada par de método e orçamento. O MAE foi calculado posteriormente sobre os mesmos 144 PFM. Essa etapa complementa o RMSE sem repetir a renderização.
+
+\subsection{Referência de alta amostragem}
+A referência principal $R$ é a média canal a canal de dois PFM, $R_A$ e $R_B$, renderizados no modo pseudoaleatório da câmera com 32\,768 spp cada. Esse modo executa o mesmo renderizador e mantém o filtro, a câmera e a regra de transporte. As metades usam sementes distintas entre si e distintas das sementes de teste. A média reúne o equivalente a 65\,536 amostras por pixel nesse desenho.
+
+Para estimar a escala da incerteza na referência, medimos a distância entre as metades. O RMSE de $R_A$ contra $R_B$ foi $0{,}00928$. Se os erros das duas metades tiverem médias próximas de zero, variâncias comparáveis e baixa correlação, a variância da média é um quarto da variância da diferença. Usamos, portanto, metade daquele RMSE, $0{,}00464$, como estimativa aproximada do ruído da referência. O valor correspondeu a 26,0\% do menor RMSE médio a 4096 spp no piloto. O critério adotado no piloto era de até 30\%.
+
+Esse diagnóstico trata da escala do erro total. Comparações pareadas de diferenças pequenas podem continuar sensíveis à referência mesmo quando o critério do piloto é atendido. Recalculamos as métricas e os intervalos com $R_A$ e $R_B$ separadamente. A análise principal continua usando $R$ e a repetição com as metades verifica a sensibilidade das interpretações.
+
+\subsection{RMSE e MAE em radiância linear}
+Para cada imagem $I$, com largura $W$ e altura $H$, definimos $K=3WH$. Com $d_k=I_k-R_k$ para cada canal RGB na posição correspondente, calculamos
+\begin{align}
+\operatorname{RMSE}(I,R) &= \sqrt{\frac{1}{K}\sum_{k=1}^{K}d_k^2},\label{eq:rmse}\\
+\operatorname{MAE}(I,R) &= \frac{1}{K}\sum_{k=1}^{K}|d_k|.\label{eq:mae}
+\end{align}
+Cada imagem de $64\times48$ contribui com 9216 valores de canal. O erro é calculado por imagem e só então resumido entre sementes. Essa ordem preserva a variação entre execuções. Os canais RGB são usados para medir o erro de uma imagem e a unidade de repetição para inferência é a semente. A comparação usa a mesma referência para todos os métodos. Não se aplica correção gama, normalização por brilho ou ponderação perceptual às métricas.
+
+\subsection{Ganho pareado e intervalos simultâneos}
+Se $E_{S,s}$ é o erro de Sobol para a semente $s$ e $E_{V,s}$ é o erro da variante com o mesmo orçamento e semente, o ganho percentual é
+\begin{equation}
+g_s=100\frac{E_{S,s}-E_{V,s}}{E_{S,s}}.
+\label{eq:ganho}
+\end{equation}
+Valores positivos indicam redução no erro da variante. Calculamos a média dos 16 ganhos individuais. Essa média e o ganho obtido pela divisão de duas médias de erro são estimativas distintas. O pareamento serve para comparar as renderizações sob condições compartilhadas por semente, enquanto a variação das 16 diferenças informa a incerteza.
+
+Para cada métrica, calculamos seis intervalos t bilaterais, um para cada combinação entre variante e orçamento. Com 16 sementes, o erro-padrão da média é $s_g/\sqrt{16}$, onde $s_g$ é o desvio-padrão amostral dos ganhos. Aplicamos a correção de Bonferroni com $\alpha=0{,}05$ dividido entre as seis comparações \parencite{nistbonferroni}. O intervalo é dado por
+\begin{equation}
+\bar g\;\pm\; t_{1-0{,}05/(2\cdot6),\,15}\,\frac{s_g}{\sqrt{16}},
+\label{eq:ic}
+\end{equation}
+com quantil de aproximadamente $3{,}0363$. A cobertura simultânea refere-se às seis comparações dentro de cada métrica, sob as condições usuais dos intervalos t. A análise das metades é uma verificação de sensibilidade, com os mesmos cálculos em cada referência.
+
+O limiar de relevância para o RMSE foi fixado em 1\% antes da rodada ampliada. Um intervalo todo acima de $+1\%$ indica ganho relevante. Um intervalo todo abaixo de $-1\%$ indica perda relevante. Um intervalo inteiramente contido em $[-1\%,+1\%]$ sustenta equivalência prática para o orçamento avaliado. Os demais intervalos ficam inconclusivos para essa margem. O MAE tem caráter complementar e foi interpretado com as estimativas e seus intervalos em torno de zero, sem adotar uma margem prática específica.
+
+\section{Resultados}
+\subsection{Piloto e redução do erro com o orçamento}
+A Tabela~\ref{tab:piloto} apresenta o piloto. Entre as quatro sementes, Sobol apresentou o menor RMSE médio a 256 spp, LP a 1024 spp e MMD a 4096 spp. LP reduziu o RMSE médio em 0,90\% a 1024 spp e MMD em 0,71\% a 4096 spp em relação a Sobol. Cada um teve erro inferior ao de Sobol em três das quatro sementes nesse orçamento. Os valores do piloto são descritivos e a rodada ampliada fornece a estimativa com sementes novas.
+
+\begin{table*}[t]
+\centering\small
+\caption{RMSE do piloto em radiância linear. Média e desvio-padrão amostral de quatro sementes.}
+\label{tab:piloto}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+spp & Sobol & LP & MMD\\
+\midrule
+\linhasdedados{figuras/tabela_piloto.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+As curvas da Figura~\ref{fig:convergencia} apresentam as duas métricas na rodada ampliada. A Tabela~\ref{tab:medias} detalha as médias e desvios. No RMSE, a passagem de 256 para 1024 spp reduziu o erro aproximadamente por um fator de dois. O aumento de 1024 para 4096 spp produziu um fator próximo de 1,96. As médias de MAE mostram uma redução de magnitude parecida. Os três métodos acompanham a mesma escala de queda na faixa medida. As curvas quase se sobrepõem e a escala do gráfico favorece a leitura da tendência com o orçamento. Os intervalos pareados detalham diferenças menores entre métodos.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=.92\textwidth]{convergencia.pdf}
+  \caption{Erro médio em função de amostras por pixel na rodada ampliada. Ambos os eixos são logarítmicos. Os símbolos distinguem os métodos e as médias quase se sobrepõem nas duas métricas.}
+  \label{fig:convergencia}
+\end{figure*}
+
+\begin{table*}[t]
+\centering\small
+\caption{Erros da rodada ampliada contra a referência combinada. Média e desvio-padrão amostral de 16 sementes por método e orçamento.}
+\label{tab:medias}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+spp & Sobol & LP & MMD\\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{RMSE}}\\
+\linhasdedados{figuras/tabela_rmse.tex}
+\addlinespace
+\multicolumn{4}{@{}l}{\textbf{MAE}}\\
+\linhasdedados{figuras/tabela_mae.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Resultado principal com RMSE}
+LP apresentou o menor RMSE médio nos três orçamentos da rodada ampliada. A comparação pareada de cada variante com Sobol mostrou reduções médias entre $0{,}167\%$ e $0{,}541\%$. Todos os intervalos incluíram zero e nenhum sustentou uma redução de pelo menos 1\% no RMSE. A Tabela~\ref{tab:rmse} e a Figura~\ref{fig:ic} mostram as estimativas por orçamento.
+
+A 1024 spp, o intervalo de MMD permaneceu dentro da margem de $\pm1\%$ com a referência combinada e com cada metade separadamente. Isso sustenta equivalência prática com Sobol nessa condição. LP a 1024 spp também ficou dentro da margem com a referência combinada, com limite superior de $+0{,}9989\%$. O limite sobe para $+1{,}0166\%$ com a metade A. A posição desse limite explica por que a equivalência de LP é limítrofe. A 256 e 4096 spp, nenhuma das variantes ficou inteiramente dentro da margem com a referência combinada. Nessas condições, os intervalos ainda permitem ganhos pequenos, inclusive próximos ou superiores ao limiar.
+
+\subsection{Comparação complementar com MAE}
+O método com menor erro médio mudou com a métrica em dois dos três orçamentos. Por MAE, MMD teve a menor média a 256 spp, Sobol a 1024 spp e LP a 4096 spp. Essa ordem dos menores MAE se manteve quando a referência foi calculada com cada metade separadamente. A Tabela~\ref{tab:mae} apresenta os ganhos pareados. Valores negativos a 1024 spp correspondem a erros médios pareados ligeiramente maiores que os de Sobol para as duas variantes.
+
+\begin{table*}[t]
+\begin{minipage}[t]{.48\textwidth}
+\centering\small\setlength{\tabcolsep}{4pt}
+\captionof{table}{Redução pareada de RMSE frente a Sobol. Ganho e intervalo simultâneo de 95\% em porcentagem. $n_+$ conta as sementes com erro menor que Sobol.}
+\label{tab:rmse}
+\begin{tabular}{@{}rlrrr@{}}
+\toprule
+spp & Método & Ganho & IC de 95\% & $n_+$\\
+\midrule
+\linhasdedados{figuras/pares_rmse.tex}
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill\begin{minipage}[t]{.48\textwidth}
+\centering\small\setlength{\tabcolsep}{4pt}
+\captionof{table}{Redução pareada de MAE frente a Sobol. Ganho e intervalo simultâneo de 95\% em porcentagem. $n_+$ conta as sementes com erro menor que Sobol.}
+\label{tab:mae}
+\begin{tabular}{@{}rlrrr@{}}
+\toprule
+spp & Método & Ganho & IC de 95\% & $n_+$\\
+\midrule
+\linhasdedados{figuras/pares_mae.tex}
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table*}
+
+O maior ganho médio de MAE foi o de MMD a 256 spp. A variante teve erro menor em 14 das 16 sementes, com redução pareada média de $0{,}525\%$. O intervalo de $[-0{,}047\%,+1{,}097\%]$ permaneceu compatível com diferença zero. A contagem descreve a direção observada nas sementes e o intervalo considera também a magnitude e a dispersão dos ganhos. Para as seis comparações de MAE, os intervalos incluíram zero com a referência combinada e com cada metade. Assim, a troca de métrica muda a ordenação das médias, enquanto a evidência de redução de MAE frente a Sobol permanece inconclusiva.
+
+\twocolumn[{\begin{minipage}{\textwidth}
+  \centering
+  \includegraphics[width=.92\textwidth]{intervalos.pdf}
+  \captionof{figure}{Estimativas médias e intervalos simultâneos de 95\% de ganho frente a Sobol na rodada ampliada. Valores positivos indicam redução no erro. A faixa sombreada representa a margem prática de $\pm1\%$ adotada para RMSE. Os intervalos de MAE foram avaliados em relação a zero.}
+  \label{fig:ic}
+  \vspace{8pt}
+\end{minipage}}]
 
 \section{Discussão}
-A compilação inicial no UCRT64 falhou por indisponibilidade de \texttt{drand48}; a execução foi viabilizada no MSYS2 MSYS. A taxa negativa de geração impressa no teste foi descartada como medida de desempenho. A análise futura discutirá os resultados e a limitação de alterar apenas a amostragem da câmera, pois outras escolhas do transporte também produzem ruído.
+\subsection{O que a troca de métrica mostra}
+O RMSE e o MAE usam as mesmas imagens e referência. Como agregam os desvios de maneira diferente, atribuem pesos diferentes a canais com erros grandes. A mudança do menor erro médio em dois orçamentos mostra que a ordenação de diferenças pequenas depende da medida usada. As estimativas pareadas de RMSE foram positivas para as duas variantes nos três orçamentos. No MAE, as médias de ganho a 1024 spp ficaram ligeiramente negativas. Esses sinais ajudam a descrever o comportamento observado, mas a incerteza dos intervalos impede declarar uma vantagem de uma variante nesses casos.
+
+A amostragem da câmera influencia o primeiro raio, enquanto parte da variabilidade da imagem surge nas decisões de transporte. Uma decomposição conceitual da variância distingue a variabilidade da contribuição média ao mudar a posição da câmera da variabilidade restante após fixar essa posição. Os padrões testados agem diretamente sobre a primeira parte. Um percurso pode continuar raro e intenso mesmo com boa cobertura do quadrado de amostragem. Essa é uma explicação possível para ganhos pequenos. O experimento não separou numericamente essas fontes de variância.
+
+\subsection{Sensibilidade à referência}
+O diagnóstico de 26,0\% usa o erro absoluto do piloto a 4096 spp como escala. O limiar de 1\% trata do ganho relativo entre dois métodos que compartilham a referência. Esses números respondem a perguntas diferentes. Um erro residual da referência pode se cancelar em parte no pareamento e ainda alterar a largura ou o centro de um intervalo próximo da margem. Por isso, a interpretação de equivalência considera o resultado com a média e a sensibilidade a cada metade.
+
+O Apêndice~\ref{ap:sens} apresenta os intervalos das metades. Além de LP a 1024 spp, MMD a 4096 spp fica na borda dessa interpretação. A metade B resulta em um limite superior logo abaixo de $+1\%$, enquanto a referência combinada e a metade A ainda incluem valores acima do limiar. O resultado de MMD a 1024 spp permanece no interior da margem nas três análises. Os intervalos de MAE incluem zero nas três, o que mantém a interpretação complementar.
+
+\subsection{Limitações e validade dos resultados}
+O experimento avalia um renderizador, uma cena e uma resolução. A configuração possui bordas, reflexão e refração, mas representa um conjunto restrito de condições. Uma cena com outra cobertura de bordas ou um renderizador com outra estratégia de amostragem da luz pode apresentar uma proporção diferente de erro atribuível ao raio inicial. O resultado vale para a intervenção nas duas coordenadas da câmera e para os três orçamentos predefinidos.
+
+As sementes são tratadas como repetições aproximadamente independentes para a inferência t, com o pareamento preservado dentro de cada semente. A interpretação depende dessa aproximação e da variabilidade observada em 16 sementes. A correção de Bonferroni controla as seis comparações em cada métrica sob esses pressupostos. A análise de MAE tem caráter complementar. A contagem de vitórias entre sementes é uma descrição adicional da amostra e não substitui o intervalo da média pareada.
+
+Os resultados medem proximidade à referência em radiância linear. O estudo não avalia qualidade perceptual ou tempo de renderização. Um ganho geométrico do conjunto de pontos e um ganho de desempenho do gerador são questões distintas do ganho de erro de imagem a orçamento fixo. A proximidade das curvas observadas é compatível com uma tendência semelhante na faixa estudada. Com três orçamentos e uma referência finita, os dados não permitem identificar taxas assintóticas.
 
 \section{Conclusão}
-\textit{A desenvolver após os experimentos.} A versão final responderá à pergunta da pesquisa com base nas medições. Os próximos passos são integrar LP e MMD, preparar a saída linear e executar o piloto com referência, RMSE e repetições.
+Integramos Sobol, LP e MMD às mesmas duas dimensões da câmera do smallpt e os comparamos em radiância linear, sob três orçamentos de amostras por pixel e 16 sementes pareadas na rodada ampliada. Os três métodos apresentaram queda de erro semelhante ao aumentar a amostragem na faixa analisada.
 
-\balance
+Na cena e na resolução usadas, nenhuma variante demonstrou reduzir o RMSE em pelo menos 1\% frente a Sobol. O resultado mais consistente foi a equivalência prática de MMD a 1024 spp, mantida com as duas metades da referência. A 256 e 4096 spp, as comparações de RMSE ficaram inconclusivas para o limiar adotado. A avaliação por MAE alterou o método com menor média em dois orçamentos e todos os intervalos de ganho incluíram zero. Com isso, o experimento fornece uma comparação reproduzível e delimita as condições em que os dados sustentam equivalência prática.
+
+\section*{Disponibilidade}
+O código, os PFM arquivados e as medições por semente acompanham o projeto. O Apêndice~\ref{ap:repro} indica como refazer as tabelas e figuras. O suplemento de Ahmed e o código original de Beason são identificados em suas respectivas fontes.
+
+\appendix
+\twocolumn[{\begin{minipage}{\textwidth}
+\centering\small
+\captionof{table}{Intervalos simultâneos de 95\% de ganho percentual contra Sobol ao usar cada metade da referência separadamente. A e B correspondem às sementes 1001 e 2003, respectivamente.}
+\label{tab:sens}
+\begin{tabular}{@{}rlcccc@{}}
+\toprule
+spp & Variante & RMSE A & RMSE B & MAE A & MAE B\\
+\midrule
+\linhasdedados{figuras/sensibilidade.tex}
+\bottomrule
+\end{tabular}
+\vspace{8pt}
+\end{minipage}}]
+
+\section{Sensibilidade à referência}
+\label{ap:sens}
+A Tabela~\ref{tab:sens} detalha os intervalos calculados separadamente com as duas metades renderizadas no modo \texttt{random}. A análise mantém métodos, orçamentos e pareamento das 16 sementes. Como cada metade contém menos amostras que a referência combinada, esta comparação serve para identificar interpretações sensíveis à escolha da referência. A análise principal continua sendo a da imagem combinada. Os arquivos JSON permitem inspecionar médias, desvios, erros por semente e intervalos com mais casas decimais. A classificação dos casos próximos aos limites foi feita com essa precisão, antes do arredondamento das tabelas.
+
+\section{Reprodução dos experimentos}
+\label{ap:repro}
+A distribuição do projeto\footnote{Endereço do projeto em \url{https://github.com/Felipe-Dev-MP/sobol-rendering-analysis}.} inclui os fontes e os arquivos usados na comparação. O primeiro passo é compilar o verificador na raiz do repositório. Ele lê os conjuntos exportados do suplemento e verifica as coordenadas produzidas pela mesma função que o renderizador usa antes do deslocamento digital. Em seguida, é possível recalcular as métricas com as imagens disponíveis ou renderizar de novo. A Tabela~\ref{tab:arquivos} identifica os principais arquivos.
+
+\par\smallskip\noindent\begin{minipage}{\columnwidth}
+\small
+\captionof{table}{Principais componentes para reproduzir a análise. Caminhos relativos à raiz do repositório.}
+\label{tab:arquivos}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Componente & Função\\
+\midrule
+\nolinkurl{renderizador/amostragem.h} & Geradores e deslocamento digital.\\
+\nolinkurl{renderizador/smallpt_pesquisa.cpp} & Renderizador para PPM e PFM.\\
+\nolinkurl{experimentos/renderizar_piloto.sh} & Execução do piloto e da rodada ampliada.\\
+\nolinkurl{experimentos/medir_rmse.mjs} & Leitura dos PFM e cálculo de RMSE ou MAE.\\
+\nolinkurl{experimentos/comparar_rmse.mjs} & Ganhos pareados e intervalos simultâneos.\\
+\nolinkurl{artigo/gerar_figuras.py} & Figuras e linhas numéricas deste artigo.\\
+\bottomrule
+\end{tabularx}
+\end{minipage}\par\smallskip
+
+\newpage
+\subsection{Reanalisar os arquivos PFM}
+Extraia o conteúdo de \nolinkurl{resultados/rodada_ampliada/pfm.zip} para o diretório \texttt{rodada} e o conteúdo de \nolinkurl{resultados/piloto/pfm.zip} para \texttt{piloto}. Os dois arquivos de referência ficam diretamente no diretório \texttt{piloto}. Com Node.js disponível, execute na raiz do projeto
+\begin{lstlisting}[numbers=none]
+node experimentos/medir_rmse.mjs rodada ampliada piloto
+node experimentos/medir_rmse.mjs rodada ampliada piloto mae
+\end{lstlisting}
+As saídas correspondem a \nolinkurl{medicoes.json} e \nolinkurl{medicoes_mae.json} em \nolinkurl{resultados/rodada_ampliada}. Recalculamos de forma independente 432 medidas e 18 intervalos para cada métrica, incluindo a referência combinada e as duas metades. As figuras e as linhas de tabelas podem ser regeneradas a partir dos arquivos com Python, Pillow e ReportLab, usando \nolinkurl{artigo/gerar_figuras.py}.
+
+\subsection{Reexecutar as renderizações}
+No Windows, os comandos de C++ foram executados no MSYS2 MSYS, que fornece as funções POSIX \texttt{drand48} e \texttt{erand48}. O script usa C++17 com otimização \texttt{-O2}. Com \texttt{g++} disponível, execute na raiz do projeto
+\begin{lstlisting}[numbers=none]
+bash experimentos/renderizar_piloto.sh piloto
+bash experimentos/renderizar_piloto.sh rodada ampliada
+\end{lstlisting}
+O primeiro comando gera as imagens de teste do piloto e as duas metades da referência. O segundo gera os 144 PFM de teste da rodada ampliada. Os comandos de análise podem ser aplicados a essas duas pastas para refazer os resultados. A versão em LaTeX pode ser compilada com XeLaTeX e BibTeX a partir de \texttt{artigo/}, que contém os arquivos das figuras, das tabelas e das referências.
+
+\twocolumn[{\begin{minipage}[t]{.48\textwidth}
+\centering\small
+\captionof{table}{Ganhos pareados de RMSE em porcentagem com a referência combinada. Valores positivos indicam redução frente a Sobol.}
+\label{tab:sementesrmse}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{256 spp} & \multicolumn{2}{c}{1024 spp} & \multicolumn{2}{c}{4096 spp}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Semente & LP & MMD & LP & MMD & LP & MMD\\
+\midrule
+\linhasdedados{figuras/sementes_rmse.tex}
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill\begin{minipage}[t]{.48\textwidth}
+\centering\small
+\captionof{table}{Ganhos pareados de MAE em porcentagem com a referência combinada. Valores positivos indicam redução frente a Sobol.}
+\label{tab:sementesmae}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{256 spp} & \multicolumn{2}{c}{1024 spp} & \multicolumn{2}{c}{4096 spp}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Semente & LP & MMD & LP & MMD & LP & MMD\\
+\midrule
+\linhasdedados{figuras/sementes_mae.tex}
+\bottomrule
+\end{tabular}
+\end{minipage}\vspace{9pt}}]
+
+\section{Ganhos por semente}
+\label{ap:sementes}
+As Tabelas~\ref{tab:sementesrmse} e~\ref{tab:sementesmae} mostram os ganhos percentuais calculados com a referência combinada. Em cada coluna, uma linha corresponde a um par de renderizações com a mesma semente e o mesmo orçamento. Por exemplo, as duas colunas de 256 spp comparam LP e MMD com a mesma imagem Sobol para cada semente. Como cada linha é uma repetição, pode-se reconstruir a média e o desvio dos ganhos da coluna. Os valores são arredondados para leitura. Os scripts usam a precisão armazenada nas medições.
+
+As tabelas ajudam a interpretar os sinais. A 256 spp, o ganho de MMD no MAE é positivo em 14 linhas, com magnitudes diferentes entre sementes. Na análise por RMSE, a mesma comparação teve 12 ganhos positivos. As contagens descrevem a frequência de reduções, enquanto a média e o intervalo consideram o tamanho das reduções e dos aumentos. Comparações entre orçamentos também compartilham sementes. Por isso, as linhas das tabelas não representam observações adicionais independentes para estimar uma diferença entre orçamentos.
+
+\newpage
 \printbibliography[title={Referências}]
 \end{document}
